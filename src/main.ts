@@ -1,9 +1,10 @@
+import { sep } from 'node:path';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { renameLegacyOrderStatuses } from './orders/rename-legacy-statuses.js';
-import { UPLOAD_DIR } from './products/uploads.controller.js';
+import { FILE_DIR, UPLOAD_DIR } from './products/uploads.controller.js';
 
 async function bootstrap() {
   // ConfigModule loads .env later, so make sure the database settings are in place for this early step.
@@ -22,7 +23,16 @@ async function bootstrap() {
   // Same-origin in production; CORS is only needed for local dev (front on :3000).
   app.enableCors({ origin: process.env.CORS_ORIGIN?.split(',') ?? true });
   // Product photos uploaded from the admin panel.
-  app.useStaticAssets(UPLOAD_DIR, { prefix: '/uploads/' });
+  app.useStaticAssets(UPLOAD_DIR, {
+    prefix: '/uploads/',
+    // Blog downloads are always saved, never opened in the page, whatever their type.
+    setHeaders: (res, path) => {
+      if (path.includes(`${sep}${FILE_DIR}${sep}`)) {
+        res.setHeader('Content-Disposition', 'attachment');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+      }
+    },
+  });
   // On cPanel (Passenger) PORT is injected and may be a socket path.
   await app.listen(process.env.PORT ?? 3000);
 }

@@ -1,5 +1,8 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
+/** A file offered for download under the post. url is an uploaded path like /uploads/files/<id>/name.zip. */
+export type BlogDownload = { name: string; url: string; size: number };
+
 export enum BlogStatus {
   Draft = 'draft',
   Published = 'published',
@@ -28,6 +31,9 @@ export class BlogPost {
   /** An uploaded path like /uploads/x.jpg, or a full URL. */
   @Column({ type: 'varchar', length: 500, nullable: true })
   coverImage: string | null;
+
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  downloads: BlogDownload[];
 
   @Index()
   @Column({ type: 'enum', enum: BlogStatus, default: BlogStatus.Draft })

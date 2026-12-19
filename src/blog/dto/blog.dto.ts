@@ -1,8 +1,25 @@
 import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, Min, ValidateNested } from 'class-validator';
 import { BlogStatus } from '../blog-post.entity.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+export class BlogDownloadDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name: string;
+
+  /** Only files uploaded through the admin panel can be offered. */
+  @Matches(/^\/uploads\/files\/[0-9a-f-]{36}\/[^/\\]+$/)
+  @MaxLength(500)
+  url: string;
+
+  @IsInt()
+  @Min(0)
+  size: number;
+}
 
 export class PageQueryDto {
   @IsOptional()
@@ -65,6 +82,14 @@ export class CreateBlogDto {
   @IsOptional()
   @IsEnum(BlogStatus)
   status?: BlogStatus;
+
+  /** The whole list of files; sending it replaces the old one. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => BlogDownloadDto)
+  downloads?: BlogDownloadDto[];
 }
 
 export class UpdateBlogDto {
@@ -104,4 +129,12 @@ export class UpdateBlogDto {
   @IsOptional()
   @IsEnum(BlogStatus)
   status?: BlogStatus;
+
+  /** The whole list of files; sending it replaces the old one. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => BlogDownloadDto)
+  downloads?: BlogDownloadDto[];
 }

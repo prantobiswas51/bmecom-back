@@ -45,6 +45,7 @@ export class BlogService {
       excerpt: post.excerpt,
       content: post.content,
       coverImage: post.coverImage,
+      downloads: post.downloads,
       publishedAt: post.publishedAt,
       updatedAt: post.updatedAt,
     };
@@ -82,6 +83,7 @@ export class BlogService {
       excerpt: dto.excerpt || null,
       content: cleanRichText(dto.content, { images: true }) ?? '',
       coverImage: dto.coverImage || null,
+      downloads: dto.downloads ?? [],
       status,
       publishedAt: status === BlogStatus.Published ? new Date() : null,
     });
@@ -95,6 +97,7 @@ export class BlogService {
     if (dto.excerpt !== undefined) post.excerpt = dto.excerpt || null;
     if (dto.content !== undefined) post.content = cleanRichText(dto.content, { images: true }) ?? '';
     if (dto.coverImage !== undefined) post.coverImage = dto.coverImage || null;
+    if (dto.downloads !== undefined) post.downloads = dto.downloads;
     if (dto.status !== undefined) {
       post.status = dto.status;
       if (dto.status === BlogStatus.Published && !post.publishedAt) post.publishedAt = new Date();
