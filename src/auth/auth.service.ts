@@ -10,6 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 import { MailService } from '../mail/mail.service.js';
+import { actionEmail } from '../mail/templates.js';
 import type { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import type { LoginDto, SignupDto, UpdateProfileDto } from './dto/auth.dto.js';
@@ -142,9 +143,15 @@ export class AuthService {
     await this.mail
       .send({
         to: user.email,
-        subject: 'Reset your password',
-        text: `Reset your password: ${link}\n\nThis link expires in 1 hour. If you did not ask for this, ignore this email.`,
-        html: `<p>Reset your password: <a href="${link}">${link}</a></p><p>This link expires in 1 hour. If you did not ask for this, ignore this email.</p>`,
+        subject: 'Reset your BongoMaker password',
+        ...actionEmail({
+          siteUrl: this.frontendUrl,
+          heading: 'Reset your password',
+          intro: 'We got a request to set a new password for your BongoMaker account. Press the button to choose one.',
+          buttonLabel: 'Choose a new password',
+          link,
+          note: 'This link works for 1 hour. If you did not ask for this, you can ignore this email and your password stays as it is.',
+        }),
       })
       .catch((err: Error) => this.logger.error(`Password reset email failed: ${err.message}`));
   }
@@ -259,9 +266,15 @@ export class AuthService {
       const link = `${this.frontendUrl}/auth/verify-email?token=${token}`;
       await this.mail.send({
         to: user.email,
-        subject: 'Verify your email',
-        text: `Verify your email: ${link}\n\nThis link expires in 24 hours.`,
-        html: `<p>Verify your email: <a href="${link}">${link}</a></p><p>This link expires in 24 hours.</p>`,
+        subject: 'Verify your email for BongoMaker',
+        ...actionEmail({
+          siteUrl: this.frontendUrl,
+          heading: 'Verify your email',
+          intro: 'Welcome to BongoMaker! Confirm this email address to unlock your account and your orders.',
+          buttonLabel: 'Verify my email',
+          link,
+          note: 'This link works for 24 hours. If you did not create an account, you can ignore this email.',
+        }),
       });
     } catch (err) {
       this.logger.error(`Verification email failed: ${(err as Error).message}`);
