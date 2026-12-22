@@ -1,3 +1,4 @@
+import { appName } from './app-name.js';
 const BRAND = '#0e0f51';
 const ACCENT = '#f97316';
 const MUTED = '#656d86';
@@ -30,7 +31,7 @@ export function actionEmail(m: ActionEmail): { text: string; html: string } {
   <tr><td align="center">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
       <tr><td align="center" style="padding:8px 0 18px;">
-        <a href="${escape(m.siteUrl)}" style="text-decoration:none;"><img src="${escape(m.siteUrl)}/bongomaker.png" alt="BongoMaker" width="160" style="display:block;border:0;height:auto;max-width:160px;font:700 22px Arial,sans-serif;color:${BRAND};"></a>
+        <a href="${escape(m.siteUrl)}" style="text-decoration:none;"><img src="${escape(m.siteUrl)}/bongomaker.png" alt="${escape(appName())}" width="160" style="display:block;border:0;height:auto;max-width:160px;font:700 22px Arial,sans-serif;color:${BRAND};"></a>
       </td></tr>
       <tr><td style="background:#ffffff;border:1px solid #e8ebf6;border-radius:14px;overflow:hidden;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -49,7 +50,7 @@ export function actionEmail(m: ActionEmail): { text: string; html: string } {
         </table>
       </td></tr>
       <tr><td align="center" style="padding:18px 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:${MUTED};">
-        BongoMaker &middot; DIY electronics, microcontrollers, 3D printing and custom products<br>
+        ${escape(appName())} &middot; DIY electronics, microcontrollers, 3D printing and custom products<br>
         <a href="${escape(m.siteUrl)}" style="color:${MUTED};">${escape(m.siteUrl.replace(/^https?:\/\//, ''))}</a>
       </td></tr>
     </table>
@@ -57,6 +58,6 @@ export function actionEmail(m: ActionEmail): { text: string; html: string } {
 </table>
 </body>
 </html>`;
-  const text = `${m.heading}\n\n${m.intro}\n\n${m.buttonLabel}: ${m.link}\n\n${m.note}\n\nBongoMaker - ${m.siteUrl}`;
+  const text = `${m.heading}\n\n${m.intro}\n\n${m.buttonLabel}: ${m.link}\n\n${m.note}\n\n${appName()} - ${m.siteUrl}`;
   return { text, html };
 }

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer, { type Transporter } from 'nodemailer';
+import { appName } from './app-name.js';
 
 export interface MailMessage {
   to: string;
@@ -23,7 +24,7 @@ interface Provider {
 export class MailService {
   private readonly logger = new Logger(MailService.name);
   private readonly providers: Provider[] = [];
-  private readonly from: string;
+  private readonly from: string | { name: string; address: string };
   private readonly isProduction: boolean;
 
   constructor(config: ConfigService) {
@@ -57,7 +58,10 @@ export class MailService {
       });
     }
 
-    this.from = config.get('MAIL_FROM') ?? gmailUser ?? 'no-reply@localhost';
+    // MAIL_FROM (or the Gmail user) supplies the address; APP_NAME is the sender's name.
+    const from = config.get<string>('MAIL_FROM') || gmailUser || 'no-reply@localhost';
+    const address = /<([^>]+)>/.exec(from)?.[1] ?? from.trim();
+    this.from = config.get<string>('APP_NAME')?.trim() || !from.includes('<') ? { name: appName(), address } : from;
     if (!this.providers.length && this.isProduction) {
       this.logger.error('No mail provider is configured; emails cannot be sent');
     }

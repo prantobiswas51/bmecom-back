@@ -10,6 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 import { MailService } from '../mail/mail.service.js';
+import { appName } from '../mail/app-name.js';
 import { actionEmail } from '../mail/templates.js';
 import type { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
@@ -50,7 +51,11 @@ export class AuthService {
   ) {
     this.accessTtlSeconds = Number(config.get('JWT_ACCESS_TTL_SECONDS', 900));
     this.refreshTtlMs = Number(config.get('REFRESH_TTL_DAYS', 30)) * DAY;
-    this.frontendUrl = config.get('FRONTEND_URL', 'http://localhost:3000').replace(/\/$/, '');
+    const appUrl = config.get<string>('APP_URL') || config.get<string>('FRONTEND_URL');
+    if (!appUrl && config.get('NODE_ENV') === 'production') {
+      this.logger.error('APP_URL is not set: links in verification and reset mails will not work');
+    }
+    this.frontendUrl = (appUrl || 'http://localhost:3000').replace(/\/$/, '');
   }
 
   async signup(dto: SignupDto) {
@@ -143,11 +148,11 @@ export class AuthService {
     await this.mail
       .send({
         to: user.email,
-        subject: 'Reset your BongoMaker password',
+        subject: `Reset your ${appName()} password`,
         ...actionEmail({
           siteUrl: this.frontendUrl,
           heading: 'Reset your password',
-          intro: 'We got a request to set a new password for your BongoMaker account. Press the button to choose one.',
+          intro: `We got a request to set a new password for your ${appName()} account. Press the button to choose one.`,
           buttonLabel: 'Choose a new password',
           link,
           note: 'This link works for 1 hour. If you did not ask for this, you can ignore this email and your password stays as it is.',
@@ -266,11 +271,11 @@ export class AuthService {
       const link = `${this.frontendUrl}/auth/verify-email?token=${token}`;
       await this.mail.send({
         to: user.email,
-        subject: 'Verify your email for BongoMaker',
+        subject: `Verify your email for ${appName()}`,
         ...actionEmail({
           siteUrl: this.frontendUrl,
           heading: 'Verify your email',
-          intro: 'Welcome to BongoMaker! Confirm this email address to unlock your account and your orders.',
+          intro: `Welcome to ${appName()}! Confirm this email address to unlock your account and your orders.`,
           buttonLabel: 'Verify my email',
           link,
           note: 'This link works for 24 hours. If you did not create an account, you can ignore this email.',
