@@ -9,7 +9,7 @@ const PAGE_SIZE = 25;
 export const LOW_STOCK = 5;
 
 // One row per thing that can be sold: a single product, or each variant of a grouped one.
-const ITEMS = `
+export const STOCK_ITEMS = `
   SELECT p.id AS "productId", NULL::uuid AS "variantId", p.name, NULL::jsonb AS attributes,
          p.sku, p.stock, p.visibility, 0 AS "sortOrder",
          (SELECT i.url FROM product_images i WHERE i."productId" = p.id AND i."variantId" IS NULL
@@ -55,7 +55,7 @@ export class StockService {
     const extra = query.filter && query.filter !== 'all' ? `${base ? ' AND' : 'WHERE'} ${filters[query.filter]}` : '';
 
     const rows = await this.ds.query<Item[]>(
-      `SELECT * FROM (${ITEMS}) s ${base}${extra} ORDER BY name, "sortOrder" LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
+      `SELECT * FROM (${STOCK_ITEMS}) s ${base}${extra} ORDER BY name, "sortOrder" LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`,
       params,
     );
     // The counts on the filter tabs ignore the active filter but respect the search.
@@ -64,7 +64,7 @@ export class StockService {
               COUNT(*) FILTER (WHERE ${filters.low})::int AS low,
               COUNT(*) FILTER (WHERE ${filters.out})::int AS out,
               COUNT(*) FILTER (WHERE ${filters.untracked})::int AS untracked
-         FROM (${ITEMS}) s ${base}`,
+         FROM (${STOCK_ITEMS}) s ${base}`,
       params,
     );
     const total = c[(query.filter ?? 'all') as keyof typeof c];
