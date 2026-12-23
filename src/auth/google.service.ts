@@ -5,6 +5,9 @@ const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com']);
 
+/** Which app the visitor comes back to; each has its own redirect URI registered with Google. */
+export type GoogleApp = 'store' | 'admin';
+
 export interface GoogleProfile {
   /** Google's permanent id for the person; their address can change, this cannot. */
   sub: string;
@@ -30,13 +33,14 @@ interface IdTokenClaims {
 export class GoogleService {
   private readonly clientId: string;
   private readonly clientSecret: string;
-  private readonly redirectUri: string;
+  private readonly redirectUris: Record<GoogleApp, string>;
 
   constructor(config: ConfigService) {
     this.clientId = config.get<string>('GOOGLE_CLIENT_ID', '').trim();
     this.clientSecret = config.get<string>('GOOGLE_CLIENT_SECRET', '').trim();
     const site = config.get<string>('APP_URL') || config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
-    this.redirectUri = `${site.replace(/\/$/, '')}/auth/google/callback`;
+    const base = site.replace(/\/$/, '');
+    this.redirectUris = { store: `${base}/auth/google/callback`, admin: `${base}/admin/auth/google` };
   }
 
   get enabled() {
@@ -44,11 +48,11 @@ export class GoogleService {
   }
 
   /** Where to send the visitor. `state` comes back untouched, so the storefront can check it started this. */
-  authorizationUrl(state: string) {
+  authorizationUrl(state: string, app: GoogleApp = 'store') {
     this.assertEnabled();
     const params = new URLSearchParams({
       client_id: this.clientId,
-      redirect_uri: this.redirectUri,
+      redirect_uri: this.redirectUris[app],
       response_type: 'code',
       scope: 'openid email profile',
       state,
@@ -58,7 +62,7 @@ export class GoogleService {
   }
 
   /** Trades the one-time code for the person's identity. */
-  async profileFromCode(code: string): Promise<GoogleProfile> {
+  async profileFromCode(code: string, app: GoogleApp = 'store'): Promise<GoogleProfile> {
     this.assertEnabled();
     const res = await fetch(TOKEN_URL, {
       method: 'POST',
@@ -66,7 +70,7 @@ export class GoogleService {
         code,
         client_id: this.clientId,
         client_secret: this.clientSecret,
-        redirect_uri: this.redirectUri,
+        redirect_uri: this.redirectUris[app],
         grant_type: 'authorization_code',
       }),
       signal: AbortSignal.timeout(10_000),

@@ -41,6 +41,19 @@ export class AuthController {
     return { url: this.google.authorizationUrl(dto.state) };
   }
 
+  /** The admin panel's own "Sign in with Google": staff only, and never creates an account. */
+  @Get('google/admin')
+  googleAdminStart(@Query() dto: GoogleStartDto) {
+    return { url: this.google.authorizationUrl(dto.state, 'admin') };
+  }
+
+  @strict
+  @HttpCode(200)
+  @Post('google/admin')
+  async googleAdminLogin(@Body() dto: GoogleLoginDto) {
+    return this.auth.googleAdminLogin(await this.google.profileFromCode(dto.code, 'admin'));
+  }
+
   @strict
   @HttpCode(200)
   @Post('google')

@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -12,7 +13,7 @@ import { IsNull, MoreThan, Repository } from 'typeorm';
 import { MailService } from '../mail/mail.service.js';
 import { appName } from '../mail/app-name.js';
 import { actionEmail } from '../mail/templates.js';
-import type { User } from '../users/user.entity.js';
+import { ADMIN_PANEL_ROLES, type User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import type { LoginDto, SignupDto, UpdateProfileDto } from './dto/auth.dto.js';
 import { AuthToken, AuthTokenType } from './entities/auth-token.entity.js';
@@ -123,6 +124,20 @@ export class AuthService {
       }
       throw err;
     }
+  }
+
+  /**
+   * Google sign-in for the admin panel. Only an existing staff account gets in: nothing is created, and
+   * an address Google does not run cannot be used to claim an account it is not already linked to.
+   */
+  async googleAdminLogin(profile: GoogleProfile) {
+    const linked = await this.users.findByGoogleSub(profile.sub);
+    const user = linked ?? (profile.authoritative ? await this.users.findVerifiedByEmail(profile.email) : null);
+    if (!user || !ADMIN_PANEL_ROLES.includes(user.role)) {
+      throw new ForbiddenException('This Google account does not have admin access.');
+    }
+    if (!linked) await this.users.setGoogleSub(user.id, profile.sub);
+    return this.issueSession(user);
   }
 
   /** Rotates the refresh token: the presented one is revoked and a new pair is issued. */
