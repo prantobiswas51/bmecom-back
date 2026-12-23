@@ -37,6 +37,11 @@ export class CatalogQueryDto {
   @Min(1)
   maxPrice?: number;
 
+  /** "1" leaves out products with nothing left to sell. */
+  @IsOptional()
+  @IsIn(['1'])
+  hideStockOut?: '1';
+
   @IsOptional()
   @IsIn(CATALOG_SORTS)
   sort?: (typeof CATALOG_SORTS)[number];
@@ -77,6 +82,13 @@ const MIN_PRICE = `COALESCE(
      FROM product_variants v WHERE v."productId" = p.id),
   LEAST(p."retailerPrice", p."salePrice"))`;
 
+// The same rule as `inStock` below, in SQL. Upcoming products are not "sold out", so they stay.
+const NOT_STOCK_OUT = `(p.visibility = 'upcoming' OR CASE
+  WHEN EXISTS (SELECT 1 FROM product_variants v WHERE v."productId" = p.id)
+  THEN EXISTS (SELECT 1 FROM product_variants v WHERE v."productId" = p.id AND (v.stock IS NULL OR v.stock > 0))
+  ELSE p.stock IS NULL OR p.stock > 0
+END)`;
+
 /** Read-only, public view of the catalog. Only live products ever leave this service. */
 @Injectable()
 export class CatalogService {
@@ -102,6 +114,7 @@ export class CatalogService {
       qb.andWhere('p."brandId" IN (SELECT id FROM brands WHERE slug IN (:...brands))', { brands: slugs(query.brand) });
     }
     if (query.maxPrice) qb.andWhere(`${MIN_PRICE} <= :maxPrice`, { maxPrice: query.maxPrice });
+    if (query.hideStockOut) qb.andWhere(NOT_STOCK_OUT);
     const term = query.q?.trim();
     if (term) {
       qb.andWhere(
