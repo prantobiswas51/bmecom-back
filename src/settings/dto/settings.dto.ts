@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import { IsIn, IsOptional, IsString, Length, Matches, ValidateNested } from 'class-validator';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
-const color = { message: 'must be a hex colour like #0e0f51' };
+const color = { message: 'must be a hex colour like #2a1458' };
 
 export class ThemeDto {
   @Matches(HEX, color) primary: string;

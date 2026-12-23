@@ -27,13 +27,13 @@ export const THEME_KEYS = [
 ] as const satisfies readonly (keyof ThemeColors)[];
 
 export const DEFAULT_THEME: ThemeColors = {
-  primary: '#0e0f51',
-  primaryDark: '#080f4f',
-  secondary: '#f97316',
-  secondaryDark: '#c2410c',
-  tertiary: '#f4f6ff',
-  accent: '#15803d',
-  other: '#111827',
+  primary: '#2a1458',
+  primaryDark: '#1d0d40',
+  secondary: '#ffb51f',
+  secondaryDark: '#8a5a00',
+  tertiary: '#f1f0f6',
+  accent: '#0f7a55',
+  other: '#1f1240',
 };
 
 export interface CurrencySetting {
