@@ -7,6 +7,7 @@ import { MailModule } from '../mail/mail.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { GoogleService } from './google.service.js';
 import { AuthToken } from './entities/auth-token.entity.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
@@ -29,7 +30,7 @@ import { RolesGuard } from './roles.guard.js';
     MailModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordService, JwtStrategy, JwtAuthGuard, RolesGuard],
+  providers: [AuthService, GoogleService, PasswordService, JwtStrategy, JwtAuthGuard, RolesGuard],
   exports: [JwtAuthGuard, RolesGuard],
 })
 export class AuthModule {}

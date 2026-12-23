@@ -43,6 +43,10 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   emailVerifiedAt: Date | null;
 
+  /** Set once they have used "Sign in with Google". */
+  @Column({ type: 'varchar', length: 255, nullable: true, unique: true, select: false })
+  googleSub: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

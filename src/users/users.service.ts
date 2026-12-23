@@ -38,12 +38,22 @@ export class UsersService {
     return this.repo.createQueryBuilder('user').addSelect('user.passwordHash').where('user.id = :id', { id }).getOne();
   }
 
-  create(data: { email: string; passwordHash: string; name?: string | null }) {
+  findByGoogleSub(googleSub: string) {
+    return this.repo.findOneBy({ googleSub });
+  }
+
+  setGoogleSub(id: string, googleSub: string) {
+    return this.repo.update({ id }, { googleSub });
+  }
+
+  create(data: { email: string; passwordHash: string; name?: string | null; googleSub?: string; emailVerifiedAt?: Date }) {
     return this.repo.save(
       this.repo.create({
         email: data.email,
         passwordHash: data.passwordHash,
         name: data.name ?? null,
+        googleSub: data.googleSub ?? null,
+        emailVerifiedAt: data.emailVerifiedAt ?? null,
       }),
     );
   }

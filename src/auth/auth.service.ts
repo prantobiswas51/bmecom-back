@@ -17,6 +17,7 @@ import { UsersService } from '../users/users.service.js';
 import type { LoginDto, SignupDto, UpdateProfileDto } from './dto/auth.dto.js';
 import { AuthToken, AuthTokenType } from './entities/auth-token.entity.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
+import type { GoogleProfile } from './google.service.js';
 import { PasswordService } from './password.service.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -84,6 +85,44 @@ export class AuthService {
     if (candidates.length === 0) await this.passwords.verifyDummy(dto.password);
     if (!user) throw new UnauthorizedException('Invalid email or password');
     return this.issueSession(user);
+  }
+
+  /**
+   * Signs in the person Google vouched for. Their Google-verified address counts as verified here, so the
+   * "first to verify owns it" rule applies. Unverified sign-ups with the same address are never taken over:
+   * whoever made them knows their password.
+   */
+  async googleLogin(profile: GoogleProfile) {
+    const linked = await this.users.findByGoogleSub(profile.sub);
+    if (linked) return this.issueSession(linked);
+
+    const owner = await this.users.findVerifiedByEmail(profile.email);
+    if (owner) {
+      // An address Google does not run may have changed hands since Google checked it.
+      if (!profile.authoritative) {
+        throw new ConflictException('An account with this email already exists. Sign in with your password.');
+      }
+      await this.users.setGoogleSub(owner.id, profile.sub);
+      return this.issueSession(owner);
+    }
+
+    try {
+      const user = await this.users.create({
+        email: profile.email,
+        // Nobody knows this password; "Forgot password" sets a real one if they ever want it.
+        passwordHash: await this.passwords.hash(newToken()),
+        name: profile.name,
+        googleSub: profile.sub,
+        emailVerifiedAt: new Date(),
+      });
+      return this.issueSession(user);
+    } catch (err) {
+      // Two sign-ins at once, or someone verified the address in the meantime.
+      if ((err as { code?: string }).code === '23505') {
+        throw new ConflictException('That did not go through. Please try again.');
+      }
+      throw err;
+    }
   }
 
   /** Rotates the refresh token: the presented one is revoked and a new pair is issued. */

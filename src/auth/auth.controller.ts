@@ -1,10 +1,12 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service.js';
 import { CurrentUser, type AuthUser } from './auth-user.js';
 import {
   ChangePasswordDto,
   ForgotPasswordDto,
+  GoogleLoginDto,
+  GoogleStartDto,
   LoginDto,
   RefreshDto,
   ResetPasswordDto,
@@ -12,6 +14,7 @@ import {
   TokenDto,
   UpdateProfileDto,
 } from './dto/auth.dto.js';
+import { GoogleService } from './google.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 
 // Credential endpoints get a much tighter limit than the global default.
@@ -22,7 +25,28 @@ const signupLimit = Throttle({ default: { limit: 5, ttl: 30 * 60_000 } });
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly google: GoogleService,
+  ) {}
+
+  /** Whether to show the "Continue with Google" button. */
+  @Get('google/enabled')
+  googleEnabled() {
+    return { enabled: this.google.enabled };
+  }
+
+  @Get('google')
+  googleStart(@Query() dto: GoogleStartDto) {
+    return { url: this.google.authorizationUrl(dto.state) };
+  }
+
+  @strict
+  @HttpCode(200)
+  @Post('google')
+  async googleLogin(@Body() dto: GoogleLoginDto) {
+    return this.auth.googleLogin(await this.google.profileFromCode(dto.code));
+  }
 
   @signupLimit
   @Post('signup')

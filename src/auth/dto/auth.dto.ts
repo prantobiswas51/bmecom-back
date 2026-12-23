@@ -55,6 +55,20 @@ export class TokenDto {
   token: string;
 }
 
+export class GoogleLoginDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1024)
+  code: string;
+}
+
+export class GoogleStartDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(128)
+  state: string;
+}
+
 export class ForgotPasswordDto {
   @Transform(normalizeEmail)
   @IsEmail()
