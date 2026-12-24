@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { LOW_STOCK, STOCK_ITEMS } from '../products/stock.service.js';
+import { VIEW_TOTALS } from '../products/views.js';
 
 /** The shop's days start at midnight here, wherever the server runs. */
 const ZONE = 'Asia/Dhaka';
@@ -19,7 +20,7 @@ export class DashboardService {
   constructor(@InjectDataSource() private readonly ds: DataSource) {}
 
   async summary() {
-    const [[orders], statuses, daily, [products], [stock], [customers], topProducts, recent] = await Promise.all([
+    const [[orders], statuses, daily, [products], [stock], [customers], topProducts, recent, mostViewed] = await Promise.all([
       this.ds.query<Record<'total' | 'today' | 'last30' | 'open' | 'openValue' | 'delivered' | 'delivered30' | 'average30', number>[]>(
         `SELECT COUNT(*)::int AS total,
                 COUNT(*) FILTER (WHERE ${day('"createdAt"')} = ${TODAY})::int AS today,
@@ -68,6 +69,10 @@ export class DashboardService {
         `SELECT "orderNumber", "customerName", status, total, "createdAt" AT TIME ZONE current_setting('TimeZone') AS "createdAt"
            FROM orders ORDER BY orders."createdAt" DESC LIMIT 5`,
       ),
+      this.ds.query<{ id: string; name: string; views: number; views30: number }[]>(
+        `SELECT p.id, p.name, v.views, v.views30 FROM (${VIEW_TOTALS}) v JOIN products p ON p.id = v."productId"
+          ORDER BY v.views30 DESC, v.views DESC, p.name LIMIT 10`,
+      ),
     ]);
 
     return {
@@ -77,6 +82,7 @@ export class DashboardService {
       customers,
       topProducts,
       recent,
+      mostViewed,
     };
   }
 }

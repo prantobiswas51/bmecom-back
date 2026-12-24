@@ -6,6 +6,7 @@ import { Type } from 'class-transformer';
 import { Product, ProductVisibility } from './entities/product.entity.js';
 import { sellPrice } from './price.js';
 import { LOW_STOCK } from './stock.service.js';
+import { VIEW_DAY } from './views.js';
 
 /** What the storefront shows: live products, and upcoming ones that can't be ordered yet. */
 const SHOWN = [ProductVisibility.Live, ProductVisibility.Upcoming];
@@ -204,6 +205,16 @@ export class CatalogService {
       metaDescription: p.metaDescription,
       metaKeywords: p.metaKeywords,
     };
+  }
+
+  /** One more view of a product the shop shows; anything else is ignored. */
+  async countView(slug: string) {
+    await this.ds.query(
+      `INSERT INTO product_views ("productId", day, views)
+       SELECT id, ${VIEW_DAY}, 1 FROM products WHERE slug = $1 AND visibility IN ('live', 'upcoming')
+       ON CONFLICT ("productId", day) DO UPDATE SET views = product_views.views + 1`,
+      [slug],
+    );
   }
 
   /** Top-level categories for the storefront menu, whether or not they have products yet. */

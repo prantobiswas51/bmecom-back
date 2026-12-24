@@ -21,6 +21,7 @@ import type {
   UpdateProductDto,
 } from './dto/product.dto.js';
 import { Brand } from './entities/brand.entity.js';
+import { VIEW_TOTALS } from './views.js';
 import { Category } from './entities/category.entity.js';
 import { ProductImage } from './entities/product-image.entity.js';
 import { ProductVariant } from './entities/product-variant.entity.js';
@@ -72,7 +73,20 @@ export class ProductsService {
       take: limit,
     });
 
-    return { items: rows.map((p) => this.toListItem(p)), total, page, limit };
+    const counted = rows.length
+      ? await this.ds.query<{ productId: string; views: number; views30: number }[]>(
+          `SELECT * FROM (${VIEW_TOTALS}) v WHERE "productId" = ANY($1)`,
+          [rows.map((p) => p.id)],
+        )
+      : [];
+    const byId = new Map(counted.map((v) => [v.productId, v]));
+    const items = rows.map((p) => ({
+      ...this.toListItem(p),
+      views: byId.get(p.id)?.views ?? 0,
+      views30: byId.get(p.id)?.views30 ?? 0,
+    }));
+
+    return { items, total, page, limit };
   }
 
   async get(id: string) {
