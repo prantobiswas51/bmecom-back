@@ -10,6 +10,7 @@ import { AddressesModule } from './addresses/addresses.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BlogModule } from './blog/blog.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { PresenceModule } from './presence/presence.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
@@ -46,6 +47,7 @@ import { UsersModule } from './users/users.module.js';
     AddressesModule,
     SystemModule,
     BlogModule,
+    PresenceModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: AppThrottlerGuard }],
