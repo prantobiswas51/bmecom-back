@@ -27,6 +27,11 @@ export class SignupDto {
   @IsString()
   @MaxLength(100)
   name?: string;
+
+  /** A field people never see. Bots that fill in every input give themselves away. */
+  @IsOptional()
+  @MaxLength(0, { message: 'Your account could not be created. Please try again.' })
+  website_url?: string;
 }
 
 export class LoginDto {

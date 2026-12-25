@@ -1,8 +1,8 @@
 import { MetaService } from '../meta/meta.service.js';
 import { randomBytes, randomInt } from 'node:crypto';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { User } from '../users/user.entity.js';
 import { Product, ProductVisibility } from '../products/entities/product.entity.js';
 import { sellPrice } from '../products/price.js';
@@ -13,6 +13,9 @@ import { Order } from './entities/order.entity.js';
 
 /** One flat delivery charge (taka) for every order, wherever it goes. */
 export const SHIPPING_FEE = 120;
+
+/** Orders a shopper without an account may place in an hour, counted by address and by mobile number. */
+const GUEST_ORDERS_PER_HOUR = 5;
 
 export type PricedLine = {
   productId: string;
@@ -96,16 +99,33 @@ export class OrdersService {
     };
   }
 
+  private async checkGuestLimit(m: EntityManager, phone: string, ip: string | null) {
+    // One guest order at a time, so requests sent together can't all slip under the limit.
+    await m.query(`SELECT pg_advisory_xact_lock(hashtext('guest-orders'))`);
+    const [{ n }] = await m.query<{ n: number }[]>(
+      `SELECT COUNT(*)::int AS n FROM orders
+       WHERE "userId" IS NULL AND "createdAt" > now() - interval '1 hour'
+         AND (right(phone, 11) = right($1, 11) OR "placedIp" = $2)`,
+      [phone, ip],
+    );
+    if (n >= GUEST_ORDERS_PER_HOUR) {
+      throw new ForbiddenException(
+        `You have reached the limit of ${GUEST_ORDERS_PER_HOUR} orders an hour. If you want to order more, please create and verify your account.`,
+      );
+    }
+  }
+
   async place(dto: PlaceOrderDto, userId: string | null = null, ip?: string) {
     const { lines, unavailable, subtotal } = await this.quote(dto.items);
     if (unavailable.length > 0) {
       throw new BadRequestException('Some items in your cart are no longer available. Please review your cart.');
     }
 
-    // An account whose email is not verified yet may not claim orders: they are kept as guest orders.
     if (userId && !(await this.ds.getRepository(User).existsBy({ id: userId, emailVerifiedAt: Not(IsNull()) }))) {
-      userId = null;
+      throw new ForbiddenException('Please verify your email before ordering. You can send the link again from My account.');
     }
+    // A loopback address is this server itself, not a visitor, so it can't tell shoppers apart.
+    const placedIp = ip && !/^(::1|::ffff:127\.|127\.)/.test(ip) ? ip : null;
 
     const adContext = this.meta.enabled ? { ...dto.tracking, ip } : null;
     const shippingFee = SHIPPING_FEE;
@@ -118,6 +138,7 @@ export class OrdersService {
       try {
         // The order and its stock come out together: if an item has run out, no order is made.
         const order = await this.ds.transaction(async (m) => {
+          if (!userId) await this.checkGuestLimit(m, dto.phone, placedIp);
           const saved = await m.save(
             m.create(Order, {
               orderNumber: this.newOrderNumber(),
@@ -133,6 +154,7 @@ export class OrdersService {
               total: subtotal + shippingFee,
               stockReserved: true,
               adContext,
+              placedIp,
               items: lines.map((l) =>
                 m.create(OrderItem, {
                   productId: l.productId,

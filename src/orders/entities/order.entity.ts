@@ -98,6 +98,10 @@ export class Order {
   @Column({ type: 'jsonb', nullable: true, select: false })
   adContext: AdContext | null;
 
+  /** The visitor address the order came from, for the guest order limit. */
+  @Column({ type: 'varchar', nullable: true, select: false })
+  placedIp: string | null;
+
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: ['insert'] })
   items: OrderItem[];
 
