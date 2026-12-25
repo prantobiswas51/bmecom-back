@@ -55,7 +55,33 @@ export class QuoteDto {
   items: CartItemDto[];
 }
 
+/** Sent by the storefront for ad matching; all optional. */
+export class TrackingDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  userAgent?: string;
+
+  @IsOptional()
+  @Matches(/^fb\.[\w.-]{1,500}$/)
+  fbp?: string;
+
+  @IsOptional()
+  @Matches(/^fb\.[\w.-]{1,500}$/)
+  fbc?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  url?: string;
+}
+
 export class PlaceOrderDto extends QuoteDto {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TrackingDto)
+  tracking?: TrackingDto;
+
   @trim
   @IsString()
   @IsNotEmpty()

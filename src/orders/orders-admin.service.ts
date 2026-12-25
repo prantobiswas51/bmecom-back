@@ -1,3 +1,4 @@
+import { MetaService } from '../meta/meta.service.js';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
@@ -12,6 +13,12 @@ const PAGE_SIZE = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The column that records when an order reached each status. */
+const META_OUTCOME: Partial<Record<OrderStatus, 'OrderDelivered' | 'OrderCancelled' | 'OrderReturned'>> = {
+  [OrderStatus.Delivered]: 'OrderDelivered',
+  [OrderStatus.Cancelled]: 'OrderCancelled',
+  [OrderStatus.Returned]: 'OrderReturned',
+};
+
 const STATUS_DATE = {
   [OrderStatus.Processing]: 'confirmedAt',
   [OrderStatus.HandedToCourier]: 'handedToCourierAt',
@@ -65,6 +72,7 @@ export class OrdersAdminService {
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     @InjectRepository(Product) private readonly products: Repository<Product>,
     private readonly pricing: OrdersService,
+    private readonly meta: MetaService,
   ) {}
 
   /** Live products (one row per variant) that can be added to an order, priced as of now. */
@@ -191,7 +199,16 @@ export class OrdersAdminService {
       }
       await m.update(Order, { id: order.id }, { status, ...stamp });
     });
+    await this.tellMeta(order, status);
     return this.get(orderNumber);
+  }
+
+  /** Cash on delivery: Meta hears how the order ended, which is what says the sale was real. */
+  private async tellMeta(order: Order, status: OrderStatus) {
+    const event = META_OUTCOME[status];
+    if (!event || !this.meta.enabled) return;
+    const row = await this.orders.findOne({ where: { id: order.id }, select: { id: true, adContext: true } });
+    this.meta.outcome(order, row?.adContext ?? null, event);
   }
 
   /** Moves each order on its own, so one that cannot make the move does not stop the rest. */

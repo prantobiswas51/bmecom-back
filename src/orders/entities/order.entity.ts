@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/user.entity.js';
 import { OrderItem } from './order-item.entity.js';
+import type { AdContext } from '../../meta/meta.service.js';
 
 export enum OrderStatus {
   New = 'new',
@@ -92,6 +93,10 @@ export class Order {
   /** True when this order was placed with stock tracking, so its items came out of stock and go back if it is cancelled or returned. Orders placed before stock tracking stay false: cancelling them never adds back units that were never removed. */
   @Column({ type: 'boolean', default: false })
   stockReserved: boolean;
+
+  /** Browser details for ad matching, kept only while the Meta Conversions API is on. Never sent to shoppers or the panel. */
+  @Column({ type: 'jsonb', nullable: true, select: false })
+  adContext: AdContext | null;
 
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: ['insert'] })
   items: OrderItem[];

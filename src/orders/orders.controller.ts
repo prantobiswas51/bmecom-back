@@ -20,9 +20,9 @@ export class OrdersController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('orders')
   @UseGuards(OptionalJwtAuthGuard)
-  async place(@Body() dto: PlaceOrderDto, @Req() req: { user: AuthUser | null }) {
+  async place(@Body() dto: PlaceOrderDto, @Req() req: { user: AuthUser | null; ip?: string }) {
     // Signed-in shoppers are customers (users with the customer role); guests have no account.
-    const placed = await this.orders.place(dto, req.user?.id ?? null);
+    const placed = await this.orders.place(dto, req.user?.id ?? null, req.ip);
     return { ...placed, shippingFee: SHIPPING_FEE };
   }
 

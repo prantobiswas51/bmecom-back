@@ -1,3 +1,4 @@
+import { MetaService } from '../meta/meta.service.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -37,6 +38,7 @@ export class OrdersService {
     private readonly ds: DataSource,
     @InjectRepository(Product) private readonly products: Repository<Product>,
     @InjectRepository(Order) private readonly orders: Repository<Order>,
+    private readonly meta: MetaService,
   ) {}
 
   /** Prices a cart from the database. The browser's idea of prices is never trusted. */
@@ -94,7 +96,7 @@ export class OrdersService {
     };
   }
 
-  async place(dto: PlaceOrderDto, userId: string | null = null) {
+  async place(dto: PlaceOrderDto, userId: string | null = null, ip?: string) {
     const { lines, unavailable, subtotal } = await this.quote(dto.items);
     if (unavailable.length > 0) {
       throw new BadRequestException('Some items in your cart are no longer available. Please review your cart.');
@@ -105,6 +107,7 @@ export class OrdersService {
       userId = null;
     }
 
+    const adContext = this.meta.enabled ? { ...dto.tracking, ip } : null;
     const shippingFee = SHIPPING_FEE;
     const accessKey = randomBytes(12).toString('hex');
 
@@ -129,6 +132,7 @@ export class OrdersService {
               shippingFee,
               total: subtotal + shippingFee,
               stockReserved: true,
+              adContext,
               items: lines.map((l) =>
                 m.create(OrderItem, {
                   productId: l.productId,
@@ -147,6 +151,7 @@ export class OrdersService {
           await takeStock(m, lines, saved.orderNumber, names);
           return saved;
         });
+        this.meta.purchase(order, adContext);
         return { orderNumber: order.orderNumber, accessKey, total: order.total };
       } catch (e) {
         const duplicate = (e as { code?: string }).code === '23505';
