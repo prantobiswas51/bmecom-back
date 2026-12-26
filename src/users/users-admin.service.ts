@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, IsNull, Not, Repository } from 'typeorm';
+import type { AuthUser } from '../auth/auth-user.js';
 import { PasswordService } from '../auth/password.service.js';
 import type { CreateUserDto, ListUsersDto, UpdateUserDto } from './dto/user.dto.js';
-import { User, UserRole } from './user.entity.js';
+import { ADMIN_PANEL_ROLES, User, UserRole } from './user.entity.js';
 
 const view = (u: User) => ({
   id: u.id,
@@ -14,6 +15,16 @@ const view = (u: User) => ({
   emailVerified: u.emailVerifiedAt !== null,
   createdAt: u.createdAt,
 });
+
+/**
+ * Only a superadmin may manage staff accounts or hand out a staff role. Without this an admin could
+ * demote the owner, or change their email and take the account over with "Forgot password".
+ */
+function assertMayManage(me: AuthUser, ...roles: (UserRole | undefined)[]) {
+  if (me.role !== UserRole.Superadmin && roles.some((r) => r && ADMIN_PANEL_ROLES.includes(r))) {
+    throw new ForbiddenException('Only a superadmin can manage admin accounts');
+  }
+}
 
 /** Admin-side management of accounts. Passwords are never read or written here. */
 @Injectable()
@@ -51,7 +62,8 @@ export class UsersAdminService {
     return view(user);
   }
 
-  async create(dto: CreateUserDto) {
+  async create(dto: CreateUserDto, me: AuthUser) {
+    assertMayManage(me, dto.role);
     await this.assertEmailFree(dto.email);
     // A random password nobody knows: the person sets theirs with "Forgot password".
     const passwordHash = await this.passwords.hash(randomBytes(24).toString('hex'));
@@ -67,13 +79,15 @@ export class UsersAdminService {
     return view(user);
   }
 
-  async update(id: string, dto: UpdateUserDto, actingUserId: string) {
+  async update(id: string, dto: UpdateUserDto, me: AuthUser) {
     const user = await this.users.findOneBy({ id });
     if (!user) throw new NotFoundException('User not found');
 
-    if (dto.role !== undefined && dto.role !== user.role && id === actingUserId) {
+    if (dto.role !== undefined && dto.role !== user.role && id === me.id) {
       throw new BadRequestException('You cannot change your own role');
     }
+    // Editing your own details stays open to every admin.
+    if (id !== me.id) assertMayManage(me, user.role, dto.role);
     if (dto.email !== undefined && dto.email !== user.email) {
       await this.assertEmailFree(dto.email, id);
       user.email = dto.email;
@@ -89,8 +103,11 @@ export class UsersAdminService {
     return view(await this.users.save(user));
   }
 
-  async remove(id: string, actingUserId: string) {
-    if (id === actingUserId) throw new BadRequestException('You cannot delete your own account');
+  async remove(id: string, me: AuthUser) {
+    if (id === me.id) throw new BadRequestException('You cannot delete your own account');
+    const user = await this.users.findOneBy({ id });
+    if (!user) throw new NotFoundException('User not found');
+    assertMayManage(me, user.role);
     // Sessions and tokens go with the account; their past orders stay, just unlinked.
     const result = await this.users.delete({ id });
     if (!result.affected) throw new NotFoundException('User not found');

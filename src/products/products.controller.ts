@@ -51,7 +51,8 @@ export class ProductsController {
   }
 }
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.Admin, UserRole.Superadmin)
 @Controller('brands')
 export class BrandsController {
   constructor(private readonly taxonomy: TaxonomyService) {}
@@ -78,7 +79,8 @@ export class BrandsController {
   }
 }
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.Admin, UserRole.Superadmin)
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly taxonomy: TaxonomyService) {}

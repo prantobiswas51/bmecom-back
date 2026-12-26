@@ -35,18 +35,18 @@ export class UsersAdminController {
   }
 
   @Post()
-  create(@Body() dto: CreateUserDto) {
-    return this.users.create(dto);
+  create(@Body() dto: CreateUserDto, @CurrentUser() me: AuthUser) {
+    return this.users.create(dto, me);
   }
 
   @Patch(':id')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateUserDto, @CurrentUser() me: AuthUser) {
-    return this.users.update(id, dto, me.id);
+    return this.users.update(id, dto, me);
   }
 
   @HttpCode(204)
   @Delete(':id')
   async remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() me: AuthUser) {
-    await this.users.remove(id, me.id);
+    await this.users.remove(id, me);
   }
 }
