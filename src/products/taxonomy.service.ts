@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, ILike, Not, type ObjectLiteral, type Repository } from 'typeorm';
 import { Brand } from './entities/brand.entity.js';
 import { Category } from './entities/category.entity.js';
@@ -46,63 +46,34 @@ export class TaxonomyService {
     if (!result.affected) throw new NotFoundException('Brand not found');
   }
 
-  // ---- categories and sub categories ---------------------------------
+  // ---- categories ----------------------------------------------------
 
-  /** Flat list with each row's parentId; the admin builds the tree. productCount is the products placed directly in it. */
   listCategories() {
-    return this.ds.query<{ id: string; name: string; slug: string; parentId: string | null; productCount: number }[]>(
-      `SELECT c.id, c.name, c.slug, c."parentId", COUNT(DISTINCT p.id)::int AS "productCount"
-         FROM categories c
-         LEFT JOIN products p ON p."primaryCategoryId" = c.id
+    return this.ds.query<{ id: string; name: string; slug: string; productCount: number }[]>(
+      `SELECT c.id, c.name, c.slug, COUNT(pc."productId")::int AS "productCount"
+         FROM categories c LEFT JOIN product_categories pc ON pc."categoryId" = c.id
         GROUP BY c.id ORDER BY c.name`,
     );
   }
 
-  async createCategory(name: string, parentId?: string | null) {
+  async createCategory(name: string) {
     name = name.trim();
     await this.assertNameFree(this.categories, name);
-    await this.assertValidParent(parentId ?? null);
-    return this.categories.save(
-      this.categories.create({ name, slug: await this.uniqueSlug(this.categories, name), parentId: parentId ?? null }),
-    );
+    return this.categories.save(this.categories.create({ name, slug: await this.uniqueSlug(this.categories, name) }));
   }
 
-  async updateCategory(id: string, name: string, parentId?: string | null) {
+  async renameCategory(id: string, name: string) {
     const category = await this.categories.findOneBy({ id });
     if (!category) throw new NotFoundException('Category not found');
     name = name.trim();
     await this.assertNameFree(this.categories, name, id);
-
-    // parentId omitted means "leave it"; null means "make it a top-level category".
-    if (parentId !== undefined && parentId !== category.parentId) {
-      await this.assertValidParent(parentId, id);
-      category.parentId = parentId;
-    }
     category.name = name;
     return this.categories.save(category);
   }
 
   async removeCategory(id: string) {
-    if (!(await this.categories.existsBy({ id }))) throw new NotFoundException('Category not found');
-    const children = await this.categories.countBy({ parentId: id });
-    if (children > 0) {
-      throw new ConflictException(
-        `This category has ${children} sub categor${children === 1 ? 'y' : 'ies'}. Delete or move them first.`,
-      );
-    }
-    await this.categories.delete({ id }); // products keep existing, just without it
-  }
-
-  /** The parent must be an existing top-level category, and a category with children can't become a child. */
-  private async assertValidParent(parentId: string | null, selfId?: string) {
-    if (!parentId) return;
-    if (parentId === selfId) throw new BadRequestException('A category cannot be its own parent');
-    const parent = await this.categories.findOneBy({ id: parentId });
-    if (!parent) throw new BadRequestException('Unknown parent category');
-    if (parent.parentId) throw new BadRequestException('Sub categories cannot have sub categories of their own');
-    if (selfId && (await this.categories.existsBy({ parentId: selfId }))) {
-      throw new BadRequestException('This category has sub categories, so it cannot become one itself');
-    }
+    const result = await this.categories.delete({ id }); // products keep existing, just without it
+    if (!result.affected) throw new NotFoundException('Category not found');
   }
 
   // ---- shared --------------------------------------------------------

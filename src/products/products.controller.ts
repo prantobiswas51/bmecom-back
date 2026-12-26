@@ -14,7 +14,7 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { UserRole } from '../users/user.entity.js';
-import { CategoryDto, CreateProductDto, ListProductsDto, NameDto, UpdateProductDto } from './dto/product.dto.js';
+import { CreateProductDto, ListProductsDto, NameDto, UpdateProductDto } from './dto/product.dto.js';
 import { ProductsService } from './products.service.js';
 import { TaxonomyService } from './taxonomy.service.js';
 
@@ -91,13 +91,13 @@ export class CategoriesController {
   }
 
   @Post()
-  create(@Body() dto: CategoryDto) {
-    return this.taxonomy.createCategory(dto.name, dto.parentId);
+  create(@Body() dto: NameDto) {
+    return this.taxonomy.createCategory(dto.name);
   }
 
   @Patch(':id')
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CategoryDto) {
-    return this.taxonomy.updateCategory(id, dto.name, dto.parentId);
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: NameDto) {
+    return this.taxonomy.renameCategory(id, dto.name);
   }
 
   @HttpCode(204)

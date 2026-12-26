@@ -21,7 +21,7 @@ export class CatalogQueryDto {
   @IsString()
   q?: string;
 
-  /** Category slug, or several separated by commas; matches a product in any of them or in their sub categories. */
+  /** Category slug, or several separated by commas; matches a product in any of them. */
   @IsOptional()
   @Matches(SLUG_LIST)
   category?: string;
@@ -91,6 +91,8 @@ const NOT_STOCK_OUT = `(p.visibility = 'upcoming' OR CASE
 END)`;
 
 /** Read-only, public view of the catalog. Only live products ever leave this service. */
+const byName = <T extends { name: string }>(list: T[]) => [...list].sort((a, b) => a.name.localeCompare(b.name));
+
 @Injectable()
 export class CatalogService {
   constructor(
@@ -107,7 +109,7 @@ export class CatalogService {
       .where('p.visibility IN (:...shown)', { shown: SHOWN });
     if (query.category) {
       qb.andWhere(
-        `p."primaryCategoryId" IN (SELECT id FROM categories WHERE slug IN (:...categories) OR "parentId" IN (SELECT id FROM categories WHERE slug IN (:...categories)))`,
+        `p.id IN (SELECT pc."productId" FROM product_categories pc JOIN categories c ON c.id = pc."categoryId" WHERE c.slug IN (:...categories))`,
         { categories: slugs(query.category) },
       );
     }
@@ -148,7 +150,7 @@ export class CatalogService {
     const rows = ids.length
       ? await this.products.find({
           where: { id: In(ids) },
-          relations: { brand: true, primaryCategory: true, images: true, variants: true },
+          relations: { brand: true, categories: true, images: true, variants: true },
         })
       : [];
     const byId = new Map(rows.map((p) => [p.id, p]));
@@ -161,7 +163,7 @@ export class CatalogService {
   async detail(slug: string) {
     const p = await this.products.findOne({
       where: { slug, visibility: In(SHOWN) },
-      relations: { brand: true, primaryCategory: true, variants: true, images: true },
+      relations: { brand: true, categories: true, variants: true, images: true },
     });
     if (!p) throw new NotFoundException('Product not found');
 
@@ -192,7 +194,7 @@ export class CatalogService {
       inStock: inStock(p),
       left: p.variants.length ? null : fewLeft(p.stock),
       brand: p.brand ? ref(p.brand) : null,
-      category: p.primaryCategory ? ref(p.primaryCategory) : null,
+      categories: byName(p.categories).map(ref),
       axes: p.axisDefinitions,
       variants,
       images: [...p.images]
@@ -217,10 +219,10 @@ export class CatalogService {
     );
   }
 
-  /** Top-level categories for the storefront menu, whether or not they have products yet. */
+  /** Categories for the storefront menu, whether or not they have products yet. */
   navCategories() {
     return this.ds.query<{ name: string; slug: string }[]>(
-      `SELECT name, slug FROM categories WHERE "parentId" IS NULL ORDER BY name LIMIT 12`,
+      `SELECT name, slug FROM categories ORDER BY name LIMIT 12`,
     );
   }
 
@@ -228,15 +230,12 @@ export class CatalogService {
   async filters() {
     const live = `p.visibility IN ('live', 'upcoming')`;
     const [categories, brands, [{ top }]] = await Promise.all([
-      // A category counts the products in its sub categories too, matching the shop's category filter.
-      this.ds.query<{ name: string; slug: string; parentSlug: string | null; count: number }[]>(
-        `SELECT c.name, c.slug, parent.slug AS "parentSlug", COUNT(DISTINCT p.id)::int AS count
+      this.ds.query<{ name: string; slug: string; count: number }[]>(
+        `SELECT c.name, c.slug, COUNT(p.id)::int AS count
            FROM categories c
-           LEFT JOIN categories parent ON parent.id = c."parentId"
-           JOIN products p ON ${live} AND (
-                p."primaryCategoryId" = c.id
-                OR p."primaryCategoryId" IN (SELECT id FROM categories WHERE "parentId" = c.id))
-          GROUP BY c.id, parent.slug ORDER BY c.name`,
+           JOIN product_categories pc ON pc."categoryId" = c.id
+           JOIN products p ON p.id = pc."productId" AND ${live}
+          GROUP BY c.id ORDER BY c.name`,
       ),
       this.ds.query<{ name: string; slug: string; count: number }[]>(
         `SELECT b.name, b.slug, COUNT(p.id)::int AS count
@@ -261,7 +260,7 @@ export class CatalogService {
       image: lead?.url ?? null,
       imageAlt: lead?.altText ?? null,
       brand: p.brand ? { name: p.brand.name, slug: p.brand.slug } : null,
-      category: p.primaryCategory ? { name: p.primaryCategory.name, slug: p.primaryCategory.slug } : null,
+      categories: byName(p.categories).map((c) => ({ name: c.name, slug: c.slug })),
       grouped: p.variants.length > 0,
       upcoming: p.visibility === ProductVisibility.Upcoming,
       inStock: inStock(p),

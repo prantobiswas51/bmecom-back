@@ -224,8 +224,10 @@ export class CreateProductDto {
   brandId?: string | null;
 
   @IsOptional()
-  @IsUUID()
-  primaryCategoryId?: string | null;
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID(undefined, { each: true })
+  categoryIds?: string[];
 
   @IsOptional()
   @IsArray()
@@ -288,11 +290,4 @@ export class NameDto {
   @IsNotEmpty()
   @MaxLength(120)
   name: string;
-}
-
-export class CategoryDto extends NameDto {
-  /** A top-level category's id makes this a sub category. null (or omitted on create) means top-level. */
-  @IsOptional()
-  @IsUUID()
-  parentId?: string | null;
 }

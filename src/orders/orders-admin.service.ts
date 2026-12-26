@@ -112,8 +112,8 @@ export class OrdersAdminService {
     const categoryIds = (query.categories ?? '').split(',').filter((id) => UUID.test(id));
     if (categoryIds.length > 0) {
       qb.andWhere(
-        `EXISTS (SELECT 1 FROM order_items oi JOIN products p ON p.id = oi."productId"
-                 WHERE oi."orderId" = o.id AND p."primaryCategoryId" IN (:...cats))`,
+        `EXISTS (SELECT 1 FROM order_items oi JOIN product_categories pc ON pc."productId" = oi."productId"
+                 WHERE oi."orderId" = o.id AND pc."categoryId" IN (:...cats))`,
         { cats: categoryIds },
       );
     }

@@ -12,6 +12,7 @@ import {
   ILike,
   In,
   Not,
+  Raw,
   Repository,
 } from 'typeorm';
 import type {
@@ -57,7 +58,12 @@ export class ProductsService {
     const base: FindOptionsWhere<Product> = {};
     if (query.visibility) base.visibility = query.visibility;
     if (query.brandId) base.brandId = query.brandId;
-    if (query.categoryId) base.primaryCategoryId = query.categoryId;
+    // A subquery rather than a relation condition, which would also trim each row's category list.
+    if (query.categoryId) {
+      base.id = Raw((id) => `${id} IN (SELECT "productId" FROM product_categories WHERE "categoryId" = :categoryId)`, {
+        categoryId: query.categoryId,
+      });
+    }
 
     const term = query.q?.trim();
     const like = term ? ILike(`%${term.replace(/[\\%_]/g, '\\$&')}%`) : undefined;
@@ -67,7 +73,7 @@ export class ProductsService {
 
     const [rows, total] = await this.products.findAndCount({
       where,
-      relations: { brand: true, primaryCategory: true, images: true, variants: true },
+      relations: { brand: true, categories: true, images: true, variants: true },
       order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,
@@ -94,7 +100,7 @@ export class ProductsService {
       where: { id },
       relations: {
         brand: true,
-        primaryCategory: true,
+        categories: true,
         variants: true,
         images: true,
       },
@@ -168,18 +174,18 @@ export class ProductsService {
     if (dto.metaDescription !== undefined) product.metaDescription = dto.metaDescription;
     if (dto.metaKeywords !== undefined) product.metaKeywords = dto.metaKeywords;
 
-    // --- brand and category --------------------------------------------
+    // --- brand and categories -------------------------------------------
     if (dto.brandId !== undefined) {
       if (dto.brandId && !(await m.existsBy(Brand, { id: dto.brandId }))) {
         throw new BadRequestException('Unknown brand');
       }
       product.brandId = dto.brandId ?? null;
     }
-    if (dto.primaryCategoryId !== undefined) {
-      if (dto.primaryCategoryId && !(await m.existsBy(Category, { id: dto.primaryCategoryId }))) {
-        throw new BadRequestException('Unknown primary category');
-      }
-      product.primaryCategoryId = dto.primaryCategoryId ?? null;
+    if (dto.categoryIds !== undefined) {
+      const ids = [...new Set(dto.categoryIds)];
+      const categories = ids.length ? await m.findBy(Category, { id: In(ids) }) : [];
+      if (categories.length !== ids.length) throw new BadRequestException('Unknown category');
+      product.categories = categories;
     }
 
     // --- variants (grouped product) ------------------------------------
@@ -374,7 +380,7 @@ export class ProductsService {
       type: p.variants.length ? ('grouped' as const) : ('single' as const),
       variantCount: p.variants.length,
       brand: p.brand?.name ?? null,
-      category: p.primaryCategory?.name ?? null,
+      category: p.categories.map((c) => c.name).sort().join(', ') || null,
       image: lead?.url ?? null,
       buyingPrice: p.buyingPrice,
       retailerPrice: p.retailerPrice,

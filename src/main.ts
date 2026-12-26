@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
+import { flattenCategories } from './products/flatten-categories.js';
 import { renameLegacyOrderStatuses } from './orders/rename-legacy-statuses.js';
 import { FILE_DIR, UPLOAD_DIR } from './products/uploads.controller.js';
 
@@ -14,6 +15,7 @@ async function bootstrap() {
     // no .env file: the settings come from the environment
   }
   await renameLegacyOrderStatuses();
+  await flattenCategories();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   // nginx runs on the same machine: believe its X-Forwarded-For so req.ip is the real visitor.
   app.set('trust proxy', 'loopback');

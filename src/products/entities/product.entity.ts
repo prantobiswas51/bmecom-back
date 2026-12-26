@@ -3,6 +3,8 @@ import {
   CreateDateColumn,
   Entity,
   JoinColumn,
+  JoinTable,
+  ManyToMany,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -101,12 +103,9 @@ export class Product {
   @Column({ type: 'uuid', nullable: true })
   brandId: string | null;
 
-  @ManyToOne(() => Category, { nullable: true, onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'primaryCategoryId' })
-  primaryCategory: Category | null;
-
-  @Column({ type: 'uuid', nullable: true })
-  primaryCategoryId: string | null;
+  @ManyToMany(() => Category, { onDelete: 'CASCADE' })
+  @JoinTable({ name: 'product_categories', joinColumn: { name: 'productId' }, inverseJoinColumn: { name: 'categoryId' } })
+  categories: Category[];
 
   @OneToMany(() => ProductVariant, (variant) => variant.product)
   variants: ProductVariant[];
